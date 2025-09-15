@@ -61,13 +61,17 @@
   <select id="roleInput">
     <option value="Mag1">Mag1</option><option value="Mag2">Mag2</option><option value="Mag3">Mag3</option>
     <option value="Mag4">Mag4</option><option value="Mag5">Mag5</option><option value="Mag6">Mag6</option>
-    <option value="Mag7">Mag7</option><option value="Mag8">Mag8</option><option value="Mag9">Mag9</option>
+    <option value="Mag7">Mag7</option>
   </select>
   <button id="addBtn">Add Member</button>
 </header>
 
 <svg id="graph"></svg>
 <div class="tooltip" id="tooltip"></div>
+
+  <footer>
+    Designed & Developed by <strong>Naina</strong> | Powered by <strong>Sentient x Fireworks AI</strong>
+  </footer>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
@@ -93,7 +97,7 @@
 
   const tooltip = d3.select("#tooltip");
 
-  const magScale = { Mag1:10, Mag2:14, Mag3:18, Mag4:22, Mag5:26, Mag6:30, Mag7:34, Mag8:36, Mag9:40 };
+  const magScale = { Mag1:10, Mag2:14, Mag3:18, Mag4:22, Mag5:26, Mag6:30, Mag7:34 };
 
   const roleImages = {
     "Mag1": "mag1.jpg",
@@ -102,9 +106,7 @@
     "Mag4": "mag4.jpg",
     "Mag5": "mag5.jpg",
     "Mag6": "mag6.jpg",
-    "Mag7": "mag7.jpg",
-    "Mag8": "mag8.jpg",
-    "Mag9": "mag9.jpg"
+    "Mag7": "mag7.jpg"
   };
 
   // Create hubs
