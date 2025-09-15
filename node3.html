@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Seismic Community Network</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+ <style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    color: #e6f0ff;
+    background: url("rocky_bg.png") no-repeat center center fixed;
+    background-size: cover;
+    overflow: hidden; /* no scroll */
+  }
+
+  header {
+    padding:12px;
+    background:#0b172e;
+    display:flex;
+    justify-content:center;
+    gap:10px;
+    align-items:center;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  input, select, button {
+    padding:6px 10px;
+    border-radius:6px;
+    border:none;
+    font-size:14px;
+  }
+  input, select { background:#111d38; color:#e6f0ff; }
+  button { background:#58a6ff; color:white; cursor:pointer; }
+  button:hover { background:#3d8be6; }
+
+  /* Graph fills screen */
+  #graph {
+    width: 100vw;
+    height: calc(100vh - 60px);
+  }
+
+  .tooltip {
+    position:absolute;
+    padding:8px 12px;
+    background:rgba(4,8,15,0.9);
+    color:#fff;
+    border-radius:8px;
+    font-size:13px;
+    pointer-events:none;
+    opacity:0;
+  }
+</style>
+
+</head>
+<body>
+<header>
+  <input type="text" id="nameInput" placeholder="Enter your name">
+  <select id="roleInput">
+    <option value="Mag1">Mag1</option><option value="Mag2">Mag2</option><option value="Mag3">Mag3</option>
+    <option value="Mag4">Mag4</option><option value="Mag5">Mag5</option><option value="Mag6">Mag6</option>
+    <option value="Mag7">Mag7</option><option value="Mag8">Mag8</option><option value="Mag9">Mag9</option>
+  </select>
+  <button id="addBtn">Add Member</button>
+</header>
+
+<svg id="graph"></svg>
+<div class="tooltip" id="tooltip"></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+  import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+  // Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyCbiuxIHKfSlELs2u9tYUvQp6rSFJJcoLs",
+    authDomain: "seismic-community-ec7b0.firebaseapp.com",
+    projectId: "seismic-community-ec7b0",
+    storageBucket: "seismic-community-ec7b0.firebasestorage.app",
+    messagingSenderId: "1019782396751",
+    appId: "1:1019782396751:web:7acd0221dc83c849b0e33a",
+    measurementId: "G-FXF1G1FR16"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const width = window.innerWidth;
+  const height = window.innerHeight - 60;
+  const svg = d3.select("#graph").attr("width", width).attr("height", height);
+
+  const tooltip = d3.select("#tooltip");
+
+  const magScale = { Mag1:10, Mag2:14, Mag3:18, Mag4:22, Mag5:26, Mag6:30, Mag7:34, Mag8:36, Mag9:40 };
+
+  const roleImages = {
+    "Mag1": "mag1.jpg",
+    "Mag2": "mag2.jpg",
+    "Mag3": "mag3.jpg",
+    "Mag4": "mag4.jpg",
+    "Mag5": "mag5.jpg",
+    "Mag6": "mag6.jpg",
+    "Mag7": "mag7.jpg",
+    "Mag8": "mag8.jpg",
+    "Mag9": "mag9.jpg"
+  };
+
+  // Create hubs
+  const roleHubs = Object.keys(magScale).map(role => ({ id: "hub-" + role, role, hub: true }));
+
+  let members = [...roleHubs];
+  let links = [];
+
+  const simulation = d3.forceSimulation(members)
+    .force("link", d3.forceLink(links).id(d => d.id).distance(120))
+    .force("charge", d3.forceManyBody().strength(-200))
+    .force("center", d3.forceCenter(width/2, height/2));
+
+  const linkGroup = svg.append("g")
+    .attr("stroke", "rgba(200,150,80,0.9)")
+    .attr("stroke-width", 2.5);
+
+  const nodeGroup = svg.append("g");
+
+  function restart() {
+    const link = linkGroup.selectAll("line").data(links);
+    link.exit().remove();
+    link.enter().append("line");
+
+    const node = nodeGroup.selectAll("g").data(members, d => d.id);
+    node.exit().remove();
+
+    const nodeEnter = node.enter().append("g")
+      .call(d3.drag()
+        .on("start", dragstarted)
+        .on("drag", dragged)
+        .on("end", dragended)
+      )
+      .on("mousemove", (event,d) => {
+        if (!d.hub) {
+          tooltip.style("left", event.pageX+10+"px").style("top", event.pageY+10+"px")
+                 .style("opacity",1).html(`<strong>${d.name}</strong><br>${d.role}`);
+        }
+      })
+      .on("mouseout", () => tooltip.style("opacity",0));
+
+    nodeEnter.filter(d => !d.hub).each(function(d) {
+      const g = d3.select(this);
+
+      g.append("clipPath")
+        .attr("id", "clip-" + d.id)
+        .append("circle")
+        .attr("r", magScale[d.role]);
+
+      g.append("circle")
+        .attr("r", magScale[d.role])
+        .attr("fill", "#1c2b4a")
+        .attr("stroke", "#58a6ff")
+        .attr("stroke-width", 2);
+
+      g.append("image")
+        .attr("xlink:href", roleImages[d.role] || "images/default.png")
+        .attr("x", -magScale[d.role])
+        .attr("y", -magScale[d.role])
+        .attr("width", magScale[d.role] * 2)
+        .attr("height", magScale[d.role] * 2)
+        .attr("clip-path", "url(#clip-" + d.id + ")");
+
+      g.append("text")
+        .attr("dy", magScale[d.role] + 14)
+        .attr("text-anchor", "middle")
+        .text(d.name)
+        .style("fill", "#ffcc00")
+        .style("font-size", "13px")
+        .style("font-weight", "bold")
+        .style("paint-order", "stroke")
+        .style("stroke", "black")
+        .style("stroke-width", "2px");
+    });
+
+    simulation.nodes(members);
+    simulation.force("link").links(links);
+    simulation.alpha(1).restart();
+  }
+
+  simulation.on("tick", () => {
+    // Keep nodes within screen
+    members.forEach(d => {
+      const r = d.hub ? 20 : magScale[d.role];
+      d.x = Math.max(r, Math.min(width - r, d.x));
+      d.y = Math.max(r, Math.min(height - r, d.y));
+    });
+
+    linkGroup.selectAll("line")
+      .attr("x1", d=>d.source.x).attr("y1", d=>d.source.y)
+      .attr("x2", d=>d.target.x).attr("y2", d=>d.target.y);
+
+    nodeGroup.selectAll("g")
+      .attr("transform", d => `translate(${d.x},${d.y})`);
+  });
+
+  async function addMember() {
+    const name = document.getElementById("nameInput").value.trim();
+    const role = document.getElementById("roleInput").value;
+    if (!name) return alert("Please enter a name!");
+
+    const newMember = { name, role };
+
+    try {
+      const docRef = await addDoc(collection(db, "members"), newMember);
+      const member = { id: docRef.id, ...newMember };
+      members.push(member);
+
+      links.push({ source: member.id, target: "hub-" + role });
+
+      document.getElementById("nameInput").value = "";
+      restart();
+    } catch (e) {
+      console.error("Error adding document: ", e);
+    }
+  }
+
+  async function loadMembers() {
+    try {
+      const querySnapshot = await getDocs(collection(db, "members"));
+      members = [...roleHubs];
+      links = [];
+
+      querySnapshot.forEach((doc) => {
+        const member = { id: doc.id, ...doc.data() };
+        members.push(member);
+        links.push({ source: member.id, target: "hub-" + member.role });
+      });
+
+      restart();
+    } catch (e) {
+      console.error("Error loading members: ", e);
+    }
+  }
+
+  function dragstarted(event, d) { if (!event.active) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
+  function dragged(event, d) { d.fx = event.x; d.fy = event.y; }
+  function dragended(event, d) { if (!event.active) simulation.alphaTarget(0); d.fx = null; d.fy = null; }
+
+  document.getElementById("addBtn").addEventListener("click", addMember);
+
+  loadMembers();
+</script>
+</body>
+</html>
